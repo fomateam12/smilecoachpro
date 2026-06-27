@@ -17,7 +17,7 @@
   :root{
     --bg:#F5F1EB; --surface:#FFFFFF; --ink:#241F33; --muted:#7C778C; --line:#E8E2D8;
     --primary:#E45A78; --primary-ink:#9B2742; --primary-soft:#FBE6EC;
-    --gold:#B68F3E; --gold-soft:#F6EDD7;
+    --gold:#B68F3E; --gold-soft:#F6EDD7; --ok:#2FA36B;
     --radius:18px; --radius-sm:13px;
     --display:'Bricolage Grotesque',system-ui,sans-serif;
     --body:'Plus Jakarta Sans',system-ui,sans-serif;
@@ -26,7 +26,7 @@
   @media (prefers-color-scheme: dark){
     :root{ --bg:#16131D; --surface:#221D2E; --ink:#F0ECF5; --muted:#A39DB2; --line:#332B42;
       --primary:#F2728C; --primary-ink:#FBE6EC; --primary-soft:#3A2230;
-      --gold:#D8B25C; --gold-soft:#352B17; }
+      --gold:#D8B25C; --gold-soft:#352B17; --ok:#54C28C; }
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{background:var(--bg);color:var(--ink)}
@@ -75,6 +75,7 @@
   .vibe{font-family:var(--display);font-weight:600;font-size:18px;line-height:1.25;margin-bottom:4px}
   .vibe .sign{color:var(--primary)}
   .card .meta{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  .card .ttl{font-family:var(--display);font-weight:600;font-size:18px}
   .line{display:flex;gap:11px;align-items:flex-start;margin:0 0 12px}
   .line:last-child{margin-bottom:0}
   .ic{flex:none;width:30px;height:30px;border-radius:9px;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center}
@@ -123,8 +124,10 @@
   #refOverlay{pointer-events:none;opacity:.4}
   .ph{color:#9a93a8;font-size:14px;text-align:center;padding:0 24px;z-index:1}
   .guide{position:absolute;inset:0;pointer-events:none;z-index:2}
-  .count{position:absolute;inset:0;display:grid;place-items:center;z-index:3;
+  .count{position:absolute;inset:0;display:grid;place-items:center;z-index:4;
     font-family:var(--display);font-weight:700;font-size:96px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+  .scorechip{position:absolute;top:10px;left:10px;z-index:3;background:rgba(0,0,0,.55);color:#fff;
+    font-weight:600;font-size:13px;padding:6px 11px;border-radius:99px;display:none}
   .row{display:flex;gap:10px;margin-top:10px}
   .row .btn{width:auto;flex:1}
   .compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
@@ -133,6 +136,21 @@
   .compare figcaption{font-size:12px;color:var(--muted);text-align:center;margin-top:5px}
   .cam-tip{font-size:13px;color:var(--muted);margin-top:12px;text-align:center}
   .hide{display:none!important}
+
+  /* AI coach */
+  .ai-card{margin-top:18px}
+  .ai-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .badge{font-size:11px;font-weight:600;color:var(--gold);background:var(--gold-soft);padding:2px 8px;border-radius:99px}
+  .ai-intro{font-size:13px;color:var(--muted);margin:0 0 14px;line-height:1.5}
+  .sim{display:flex;align-items:baseline;gap:8px;margin:6px 0 8px}
+  .sim-num{font-family:var(--display);font-weight:700;font-size:40px;line-height:1;color:var(--primary)}
+  .sim-label{font-size:13px;color:var(--muted)}
+  .sim-track{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin-bottom:14px}
+  .sim-bar{height:100%;width:0;background:var(--primary);border-radius:99px;transition:width .15s,background .2s}
+  .aitip{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;padding:6px 0}
+  .aidot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--primary)}
+  .ai-status{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
+  #aiPanel{margin-top:6px}
 
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);border-top:1px solid var(--line);
     height:calc(var(--tabbar-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);display:flex}
@@ -251,9 +269,11 @@
         <line x1="0" y1="44" x2="90" y2="44" stroke="#E45A78" stroke-width="0.6" opacity="0.9"/>
         <text x="45" y="52" fill="#E45A78" font-size="4" text-anchor="middle" font-family="sans-serif">göz hizası</text>
       </svg>
+      <div class="scorechip" id="scoreChip">—</div>
       <div class="count hide" id="count"></div>
     </div>
     <canvas id="canvas" class="hide"></canvas>
+    <img id="refForAI" alt="" style="position:absolute;left:-9999px;top:0;width:1px;height:1px;opacity:0">
 
     <button class="btn btn-primary" id="openCam">Kamerayı aç</button>
     <div class="row hide" id="liveRow">
@@ -269,6 +289,18 @@
     <div class="compare hide" id="compare">
       <figure><img id="cmpShot" alt="Senin karen"><figcaption>Sen</figcaption></figure>
       <figure><img id="cmpRef" alt="Referans"><figcaption>Referans</figcaption></figure>
+    </div>
+
+    <div class="card ai-card" id="aiCard">
+      <div class="ai-head"><span class="ttl">AI Koç</span><span class="badge">deneysel</span></div>
+      <p class="ai-intro">Favori fotoğrafı yükleyip kamerayı aç; AI yüzünü referansla karşılaştırıp benzerlik puanı ve düzeltme önerisi versin. Tüm analiz telefonunda çalışır; hiçbir fotoğraf bir yere gönderilmez.</p>
+      <button class="btn btn-primary" id="aiBtn">AI analizini başlat</button>
+      <div id="aiPanel" class="hide">
+        <div class="sim"><span class="sim-num" id="aiScore">0%</span><span class="sim-label">benzerlik</span></div>
+        <div class="sim-track"><div class="sim-bar" id="aiBar"></div></div>
+        <div id="aiTips"></div>
+      </div>
+      <p class="ai-status" id="aiStatus"></p>
     </div>
 
     <p class="cam-tip">Kamera, uygulama internette (smilecoachpro.com) açıkken çalışır. İpucu: yüzünü pencereye dönük tut.</p>
@@ -409,6 +441,7 @@
   var refBtn=document.getElementById('refBtn'),refInput=document.getElementById('refInput'),refThumb=document.getElementById('refThumb'),refTitle=document.getElementById('refTitle'),refSub=document.getElementById('refSub'),opacityRow=document.getElementById('opacityRow'),opacity=document.getElementById('opacity');
   var guideToggle=document.getElementById('guideToggle');
   var compare=document.getElementById('compare'),cmpShot=document.getElementById('cmpShot'),cmpRef=document.getElementById('cmpRef');
+  var refForAI=document.getElementById('refForAI');
   function show(el){el.classList.remove('hide');}function hide(el){el.classList.add('hide');}
 
   refBtn.addEventListener('click',function(){refInput.click();});
@@ -421,6 +454,7 @@
     refOverlay.src=refURL;show(opacityRow);
     if(stream){show(refOverlay);}
     cmpRef.src=refURL;
+    if(refForAI){refForAI.src=refURL;}
   });
   opacity.addEventListener('input',function(){refOverlay.style.opacity=(opacity.value/100).toFixed(2);});
   guideToggle.addEventListener('change',function(){guideToggle.checked?show(guide):hide(guide);});
@@ -458,6 +492,154 @@
   retakeBtn.addEventListener('click',openCam);
   snapBtn.addEventListener('click',doSnap);
   timerBtn.addEventListener('click',countdown);
+
+  // expose bridge for the AI module
+  window.SCP={
+    get video(){return video;},
+    get cameraOn(){return !!stream;},
+    get refLoaded(){return !!refURL;},
+    refImg:refForAI,
+    openCam:openCam
+  };
+})();
+</script>
+
+<script>
+(function(){
+  // ===== AI Coach (on-device, MediaPipe Face Landmarker) =====
+  var MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+  var MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+  var lm=null, running=false, refMetrics=null, lastTs=-1;
+  var btn=document.getElementById('aiBtn'),
+      panel=document.getElementById('aiPanel'),
+      statusEl=document.getElementById('aiStatus'),
+      scoreEl=document.getElementById('aiScore'),
+      barEl=document.getElementById('aiBar'),
+      tipsEl=document.getElementById('aiTips'),
+      chip=document.getElementById('scoreChip');
+
+  function setStatus(t){statusEl.textContent=t||"";}
+  function setBtn(t,dis){btn.textContent=t;btn.disabled=!!dis;}
+
+  function ready(img){
+    return new Promise(function(resolve){
+      if(img && img.complete && img.naturalWidth){return resolve();}
+      if(!img){return resolve();}
+      img.onload=function(){resolve();};
+      img.onerror=function(){resolve();};
+    });
+  }
+
+  function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+  function metricsFrom(result){
+    if(!result || !result.faceLandmarks || !result.faceLandmarks.length) return null;
+    var lmk=result.faceLandmarks[0];
+    var bs=(result.faceBlendshapes && result.faceBlendshapes[0]) ? result.faceBlendshapes[0].categories : [];
+    function b(name){for(var i=0;i<bs.length;i++){if(bs[i].categoryName===name)return bs[i].score;}return 0;}
+    function P(i){return lmk[i];}
+    var faceW=dist(P(234),P(454))||1e-6;
+    var faceH=dist(P(10),P(152))||1e-6;
+    var roll=Math.atan2(P(263).y-P(33).y,P(263).x-P(33).x)*180/Math.PI;
+    var pitch=(P(152).y-P(1).y)/faceH;
+    var yaw=(dist(P(1),P(454))-dist(P(1),P(234)))/faceW;
+    var smile=(b("mouthSmileLeft")+b("mouthSmileRight"))/2;
+    return {roll:roll,pitch:pitch,yaw:yaw,smile:smile};
+  }
+
+  function clamp01(x){return Math.max(0,Math.min(1,x));}
+  function compare(live,ref){
+    var smileSim=clamp01(1-Math.abs(live.smile-ref.smile)/0.5);
+    var pitchSim=clamp01(1-Math.abs(live.pitch-ref.pitch)/0.12);
+    var yawSim=clamp01(1-Math.abs(live.yaw-ref.yaw)/0.30);
+    var rollSim=clamp01(1-Math.abs(live.roll-ref.roll)/25);
+    var score=Math.round(100*(0.4*smileSim+0.25*pitchSim+0.2*yawSim+0.15*rollSim));
+    var tips=[];
+    if(live.smile < ref.smile-0.08) tips.push("Biraz daha gülümse");
+    else if(live.smile > ref.smile+0.14) tips.push("Gülüşünü biraz yumuşat");
+    var pd=live.pitch-ref.pitch;
+    if(pd < -0.02){tips.push("Çeneni ~"+Math.min(15,Math.round(Math.abs(pd)*120))+"° kaldır");}
+    else if(pd > 0.02){tips.push("Çeneni ~"+Math.min(15,Math.round(Math.abs(pd)*120))+"° indir");}
+    var rd=live.roll-ref.roll;
+    if(Math.abs(rd) > 6){tips.push("Başını ~"+Math.min(20,Math.round(Math.abs(rd)))+"° düzelt");}
+    if(Math.abs(live.yaw-ref.yaw) > 0.10){tips.push("Yüzünü hayalete göre biraz çevir");}
+    var ok=score>=85;
+    return {score:score, tips:tips.slice(0,3), ok:ok};
+  }
+
+  function render(o){
+    var col = o.score>=85 ? "var(--ok)" : (o.score>=60 ? "var(--gold)" : "var(--primary)");
+    scoreEl.textContent=o.score+"%";
+    scoreEl.style.color=col;
+    barEl.style.width=o.score+"%";
+    barEl.style.background=col;
+    chip.style.display="block";
+    chip.textContent=(o.ok?"Şimdi çek! ":"")+o.score+"%";
+    var html="";
+    if(o.ok) html+='<div class="aitip"><span class="aidot" style="background:var(--ok)"></span>Harika — referansa çok yakınsın, şimdi çek!</div>';
+    o.tips.forEach(function(t){ if(t==="Harika") return; html+='<div class="aitip"><span class="aidot"></span>'+t+'</div>'; });
+    if(!o.tips.length && !o.ok) html='<div class="aitip"><span class="aidot" style="background:var(--ok)"></span>Çok iyi — referansa yakınsın.</div>';
+    tipsEl.innerHTML=html;
+    setStatus("");
+  }
+
+  async function getLM(){
+    if(lm) return lm;
+    var vision=await import(MP);
+    var fileset=await vision.FilesetResolver.forVisionTasks(MP+"/wasm");
+    function make(delegate){
+      return vision.FaceLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath:MODEL,delegate:delegate},
+        runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true
+      });
+    }
+    try{ lm=await make("GPU"); }
+    catch(e){ lm=await make("CPU"); }
+    return lm;
+  }
+
+  function loop(){
+    if(!running) return;
+    if(!window.SCP.cameraOn){ running=false; setBtn("AI analizini başlat",false); chip.style.display="none"; setStatus("Kamera kapandı, AI durdu."); return; }
+    var v=window.SCP.video;
+    if(v && v.videoWidth){
+      var ts=performance.now();
+      if(ts<=lastTs) ts=lastTs+1;
+      lastTs=ts;
+      var result=null;
+      try{ result=lm.detectForVideo(v,ts); }catch(e){}
+      if(result){
+        var m=metricsFrom(result);
+        if(m && refMetrics){ render(compare(m,refMetrics)); }
+        else if(!m){ setStatus("Yüzünü kameraya ortala."); }
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  async function startAI(){
+    if(!window.SCP.refLoaded){ setStatus("Önce yukarıdan favori fotoğrafı yükle."); return; }
+    if(!window.SCP.cameraOn){ setStatus("Kamerayı açıyorum…"); try{ await window.SCP.openCam(); }catch(e){} }
+    if(!window.SCP.cameraOn){ setStatus("Önce kamerayı aç, sonra AI'yı başlat."); return; }
+    setBtn("Yükleniyor…",true);
+    setStatus("AI ilk açılışta birkaç saniyede yükleniyor…");
+    try{ await getLM(); }
+    catch(e){ setStatus("AI yüklenemedi. İnternet bağlantını kontrol edip tekrar dene."); setBtn("AI analizini başlat",false); return; }
+    setStatus("Referans yüzü okunuyor…");
+    try{
+      await lm.setOptions({runningMode:"IMAGE"});
+      await ready(window.SCP.refImg);
+      var r=lm.detect(window.SCP.refImg);
+      refMetrics=metricsFrom(r);
+      await lm.setOptions({runningMode:"VIDEO"});
+    }catch(e){ setStatus("Referans okunamadı. Net bir yüz fotoğrafı dene."); setBtn("AI analizini başlat",false); return; }
+    if(!refMetrics){ setStatus("Referansta yüz bulunamadı. Yüzü belirgin bir fotoğraf yükle."); setBtn("AI analizini başlat",false); return; }
+    running=true; lastTs=-1; panel.classList.remove('hide'); setBtn("AI'yı durdur",false);
+    loop();
+  }
+
+  function stopAI(){ running=false; setBtn("AI analizini başlat",false); chip.style.display="none"; setStatus("AI durduruldu."); }
+
+  btn.addEventListener('click',function(){ if(running) stopAI(); else startAI(); });
 })();
 </script>
 </body>
