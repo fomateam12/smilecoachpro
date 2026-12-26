@@ -11,6 +11,13 @@ const file = $("#file"),
   app = $("#app"),
   dialog = $("#dialog"),
   header = $("#header");
+const native = window.smileCoachNative;
+if (native) {
+  for (const messages of [en, tr]) {
+    messages.savePhoto = messages.saveNative;
+    messages.helpItems[messages.helpItems.length - 1] = messages.nativeHelp;
+  }
+}
 const params = new URLSearchParams(location.search);
 const preset = POSES.slice(0, 4).indexOf(params.get("pose"));
 const historyKey = "scp-practice-1";
@@ -236,15 +243,26 @@ function modal(title, content) {
 function help() {
   modal(
     t.how,
-    `<ol>${t.helpItems.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol><div class="privacy-note"><b>${t.privacyTitle}</b><p>${t.privacyText}</p></div><div class="actions">${button("demo", t.demo, "play", "primary")}${installPrompt ? button("install", t.install, "down", "outline") : ""}</div>`,
+    `<ol>${t.helpItems.map(([a, b]) => `<li><b>${a}</b><p>${b}</p></li>`).join("")}</ol><div class="privacy-note"><b>${t.privacyTitle}</b><p>${t.privacyText}</p><p><a href="https://www.smilecoachpro.com/privacy.html" target="_blank" rel="noopener noreferrer">${t.fullPolicy}</a> · <a href="https://www.smilecoachpro.com/support.html" target="_blank" rel="noopener noreferrer">${t.supportPage}</a></p></div><div class="actions">${button("demo", t.demo, "play", "primary")}${installPrompt ? button("install", t.install, "down", "outline") : ""}</div>`,
   );
 }
 async function share() {
   if (pose === 4) return notify(t.referenceHelp);
-  const url = new URL("/", location.href);
+  const url = new URL(
+    "/",
+    native ? "https://www.smilecoachpro.com/" : location.href,
+  );
   url.searchParams.set("pose", POSES[pose]);
   url.searchParams.set("lang", lang);
   try {
+    if (native) {
+      await native.share({
+        title: "SmileCoachPro",
+        text: t.shareTitle,
+        url: url.href,
+      });
+      return;
+    }
     if (navigator.share) {
       await navigator.share({
         title: "SmileCoachPro",
@@ -392,6 +410,17 @@ document.addEventListener("click", (e) => {
       return show("review");
     case "download": {
       if (!session || session.demo) return;
+      if (native) {
+        el.disabled = true;
+        native
+          .save(session.images[session.index])
+          .then(() => notify(t.savedNative))
+          .catch(() => notify(t.failedNative))
+          .finally(() => {
+            el.disabled = false;
+          });
+        return;
+      }
       const link = document.createElement("a");
       link.href = session.images[session.index];
       link.download = "SmileCoachPro-" + dayKey() + ".jpg";
@@ -435,5 +464,5 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 show("studio");
-if ("serviceWorker" in navigator)
+if (!native && "serviceWorker" in navigator)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

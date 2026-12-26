@@ -1,0 +1,88 @@
+name: Mobile release candidates
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/mobile-store-builds]
+    paths:
+      - 'mobile/**'
+      - 'app.mjs'
+      - 'lib/**'
+      - 'lang/**'
+      - 'styles.css'
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-fund --no-audit && npm run android && npm test
+      - name: Build unsigned Play bundle and test APK
+        run: |
+          cd android
+          bash gradlew --no-daemon --console=plain :app:bundleRelease :app:assembleDebug
+          unzip -tq app/build/outputs/bundle/release/app-release.aab
+          "${ANDROID_HOME}/build-tools/$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -1)/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Android-unsigned-and-test
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+  iphone:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - run: npm ci --no-fund --no-audit && npm run ios && npm test
+      - name: Compile unsigned iPhone release
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p build/output
+          ditto -c -k --keepParent build/ios/Build/Products/Release-iphoneos/App.app build/output/SmileCoachPro-iPhone-unsigned.app.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: iPhone-unsigned
+          retention-days: 7
+          if-no-files-found: error
+          path: mobile/build/output/*.zip
+      - name: Run the iPhone simulator smoke test
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios -quiet build
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for runtime,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime for d in ds if "Pro Max" in d["name"]];print(devices[-1]["udid"])')"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/ios/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl launch "$device" com.smilecoachpro.app
+          sleep 8
+          xcrun simctl io "$device" screenshot build/output/Studio.png
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: iPhone-simulator
+          retention-days: 7
+          if-no-files-found: error
+          path: mobile/build/output/Studio.png

@@ -1,0 +1,15 @@
+{
+  "appId": "com.smilecoachpro.app",
+  "appName": "SmileCoachPro",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "scrollEnabled": true
+  },
+  "server": { "androidScheme": "https" }
+}
