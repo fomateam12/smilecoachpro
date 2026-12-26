@@ -45,7 +45,7 @@ jobs:
             mobile/android/app/build/outputs/bundle/release/app-release.aab
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
   iphone:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 30
     defaults:
       run:
@@ -78,9 +78,24 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/Build/Products/Release-iphonesimulator/App.app
           xcrun simctl launch "$device" com.smilecoachpro.app
-          sleep 8
-          xcrun simctl io "$device" screenshot build/output/Studio.png
+          # A cold WebKit process can still be showing a blank launch frame.
+          for attempt in {1..24}; do
+            sleep 5
+            xcrun simctl io "$device" screenshot build/output/Studio.png
+            bytes="$(stat -f %z build/output/Studio.png)"
+            echo "Studio capture $attempt: $bytes bytes"
+            if [ "$bytes" -gt 400000 ]; then
+              sleep 3
+              xcrun simctl io "$device" screenshot build/output/Studio.png
+              test "$(stat -f %z build/output/Studio.png)" -gt 400000
+              exit 0
+            fi
+          done
+          xcrun simctl spawn "$device" log show --last 3m --style compact --predicate 'process == "App"' | tail -n 60
+          echo "::error::The portrait studio did not render on the simulator"
+          exit 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
         with:
           name: iPhone-simulator
           retention-days: 7
