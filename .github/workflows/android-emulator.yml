@@ -1,0 +1,84 @@
+name: Android device verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/mobile-store-builds]
+    paths:
+      - 'mobile/android/**'
+      - 'mobile/scripts/**'
+      - '.github/workflows/android-emulator.yml'
+      - 'app.mjs'
+      - 'lib/**'
+      - 'lang/**'
+      - 'styles.css'
+permissions:
+  contents: read
+jobs:
+  exercise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --no-fund --no-audit && npm run android && npm test
+      - name: Exercise the camera-free experience on an Android emulator
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-35;google_apis;x86_64"
+          "$sdk/sdkmanager" --install "$image" emulator
+          echo no | "$sdk/avdmanager" create avd -n Studio -k "$image" --device pixel_6
+          if [ ! -w /dev/kvm ]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          export QT_QPA_PLATFORM=offscreen
+          emu="$ANDROID_HOME/emulator/emulator"
+          "$emu" -version
+          "$emu" -list-avds
+          df -h "$HOME"
+          adb start-server
+          "$emu" -avd Studio -port 5554 -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader -camera-back none -camera-front none -no-metrics -no-skin -memory 2048 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'tail -n 45 "$RUNNER_TEMP/emulator.log"; adb emu kill || true' EXIT
+          for _ in {1..90}; do
+            if ! kill -0 "$pid" 2>/dev/null; then echo "Emulator exited before boot"; exit 1; fi
+            if adb devices | grep -q 'emulator-5554'; then break; fi
+            sleep 2
+          done
+          timeout 90 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          mkdir -p captures
+          cd android
+          bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w com.smilecoachpro.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/uitest.log"
+          for screen in Studio ForYou Comparison; do
+            if adb shell run-as com.smilecoachpro.app test -f "files/$screen.png"; then
+              adb exec-out run-as com.smilecoachpro.app cat "files/$screen.png" > "../captures/$screen.png"
+            fi
+          done
+          adb exec-out screencap -p > ../captures/Last.png
+          grep -F "OK (1 test)" "$RUNNER_TEMP/uitest.log"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: Android-emulator
+          retention-days: 7
+          path: mobile/captures/*.png
