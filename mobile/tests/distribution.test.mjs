@@ -35,6 +35,16 @@ test("The iOS and Android targets ship the same locally bundled studio", () => {
     ),
   );
 });
+test("The iPhone scene keeps the native photo bridge after launch", () => {
+  const scene = read("ios/App/App/SceneDelegate.swift");
+  assert.match(scene, /rootViewController is StudioViewController/);
+  assert.match(scene, /rootViewController = StudioViewController\(\)/);
+  assert.doesNotMatch(scene, /rootViewController = CAPBridgeViewController/);
+  assert.match(
+    read("ios/App/App/PortraitLibrary.swift"),
+    /registerPluginInstance\(PortraitLibraryPlugin\(\)\)/,
+  );
+});
 test("Front camera is optional and saving does not require broad media access", () => {
   const manifest = read("android/app/src/main/AndroidManifest.xml");
   assert.match(manifest, /android.permission.CAMERA/);
