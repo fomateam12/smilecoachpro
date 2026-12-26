@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.woff2 binary
+*.wasm binary
+assets/vision/*.js -text
+assets/vision/*.mjs -text
