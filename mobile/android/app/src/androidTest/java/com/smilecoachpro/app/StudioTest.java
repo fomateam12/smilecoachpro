@@ -17,6 +17,9 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 import java.io.File;
 import java.io.InputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -43,6 +46,19 @@ public class StudioTest {
             if (file.equals(studio) || Math.abs(file.length() - studio.length()) > 4096) return;
         }
         fail("Still showing Studio when capturing " + name);
+    }
+
+    private void checkSuggestion(Instrumentation instrumentation, MainActivity activity) throws Exception {
+        // The recommendation can be below the fold and absent in the accessibility viewport.
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> heading = new AtomicReference<>();
+        instrumentation.runOnMainSync(() -> activity.getBridge().getWebView().evaluateJavascript(
+                "document.querySelector('#recommend h2')?.textContent", value -> {
+                    heading.set(value);
+                    done.countDown();
+                }));
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        assertEquals("\"A real laugh\"", heading.get());
     }
 
     private void checkPhotoExport(Instrumentation instrumentation, MainActivity activity) throws Exception {
@@ -85,8 +101,8 @@ public class StudioTest {
         waitFor("For you").click();
         waitFor("Find your pose");
         waitFor("Energetic").click();
-        waitFor("A real laugh");
         capture("ForYou");
+        checkSuggestion(instrumentation, activity);
         waitFor("Studio").click();
         waitFor("Try Best of 3").click();
         assertTrue(device.wait(Until.hasObject(By.textContains("Closest match")), 60000));
