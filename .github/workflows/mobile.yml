@@ -45,8 +45,42 @@ jobs:
           path: |
             mobile/android/app/build/outputs/bundle/release/app-release.aab
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Exercise the camera-free experience on an Android emulator
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-35;google_apis;x86_64"
+          "$sdk/sdkmanager" --install "$image" emulator
+          echo no | "$sdk/avdmanager" create avd -n Studio -k "$image" --device pixel_6
+          if [ ! -w /dev/kvm ]; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          emulator -avd Studio -no-audio -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          mkdir -p captures
+          cd android
+          result=0
+          bash gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain || result=$?
+          for screen in Studio ForYou Comparison; do
+            adb exec-out run-as com.smilecoachpro.app cat "files/$screen.png" > "../captures/$screen.png" || true
+          done
+          adb exec-out screencap -p > ../captures/Last.png
+          exit "$result"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: Android-emulator
+          retention-days: 7
+          path: mobile/captures/*.png
   iphone:
-    runs-on: macos-26
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
     defaults:
       run:
