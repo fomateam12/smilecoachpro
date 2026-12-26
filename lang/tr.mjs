@@ -126,6 +126,16 @@ export default {
   matchHint: "Puan, gülüş ve baş açılarının referansa yakınlığını gösterir.",
   review: "Poz analizi",
   photoHint: "Sana ait fotoğraf yalnızca bu oturumda kalır.",
+  saveNative: "Fotoğrafı kaydet",
+  savedNative: "Fotoğraf kaydedildi.",
+  failedNative:
+    "Kaydedilemedi. Fotoğraf iznini ve boş alanı kontrol edip tekrar dene.",
+  nativeHelp: [
+    "Favorini sakla",
+    "İlk analiz internet bağlantısı gerektirir. Yalnızca seçtiğin kareyi galerine eklemek için Fotoğrafı kaydet düğmesine dokun.",
+  ],
+  fullPolicy: "Gizlilik politikası",
+  supportPage: "Destek",
   savePhoto: "Fotoğrafı indir",
   downloaded: "Fotoğraf hazır.",
   side: "Yan yana",

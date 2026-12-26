@@ -126,6 +126,16 @@ export default {
   matchHint: "Your score compares your smile and head angles to the reference.",
   review: "Pose review",
   photoHint: "Your photo only stays in this session.",
+  saveNative: "Save photo",
+  savedNative: "Saved to Photos.",
+  failedNative:
+    "Could not save the photo. Check photo access and free space, then try again.",
+  nativeHelp: [
+    "Keep a favorite",
+    "The first analysis needs internet access. Tap Save photo to add just the selected shot to your photo library.",
+  ],
+  fullPolicy: "Privacy policy",
+  supportPage: "Support",
   savePhoto: "Download photo",
   downloaded: "Photo ready.",
   side: "Side by side",

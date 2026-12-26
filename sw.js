@@ -1,4 +1,4 @@
-const version = "scp-shell-20261226-3";
+const version = "scp-shell-20261226-4";
 const shell = [
   "/",
   "/index.html",
