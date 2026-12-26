@@ -65,19 +65,24 @@ jobs:
           timeout 90 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
+          adb shell wm size 1080x2140
+          adb shell wm density 360
           mkdir -p captures
           cd android
           bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w com.smilecoachpro.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/uitest.log"
+          adb shell am instrument -w -e verifyExport true com.smilecoachpro.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/uitest.log"
           for screen in Studio ForYou Comparison; do
             if adb shell run-as com.smilecoachpro.app test -f "files/$screen.png"; then
               adb exec-out run-as com.smilecoachpro.app cat "files/$screen.png" > "../captures/$screen.png"
             fi
           done
-          adb exec-out screencap -p > ../captures/Last.png
-          grep -F "OK (1 test)" "$RUNNER_TEMP/uitest.log"
+          if ! grep -F 'OK (1 test)' "$RUNNER_TEMP/uitest.log"; then
+            adb exec-out screencap -p > ../captures/Last.png
+            exit 1
+          fi
+          for screen in Studio ForYou Comparison; do test -s "../captures/$screen.png"; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

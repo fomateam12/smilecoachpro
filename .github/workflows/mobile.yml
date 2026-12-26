@@ -72,15 +72,30 @@ jobs:
           path: mobile/build/output/*.zip
       - name: Run the iPhone simulator smoke test
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios -quiet build
           device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for runtime,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime for d in ds if "Pro Max" in d["name"]];print(devices[-1]["udid"])')"
           xcrun simctl boot "$device"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination "platform=iOS Simulator,id=$device" -derivedDataPath build/ios ONLY_ACTIVE_ARCH=YES -quiet build
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/Build/Products/Release-iphonesimulator/App.app
           xcrun simctl launch "$device" com.smilecoachpro.app
-          sleep 8
-          xcrun simctl io "$device" screenshot build/output/Studio.png
+          # A cold WebKit process can still be showing a blank launch frame.
+          for attempt in {1..24}; do
+            sleep 5
+            xcrun simctl io "$device" screenshot build/output/Studio.png
+            bytes="$(stat -f %z build/output/Studio.png)"
+            echo "Studio capture $attempt: $bytes bytes"
+            if [ "$bytes" -gt 400000 ]; then
+              sleep 3
+              xcrun simctl io "$device" screenshot build/output/Studio.png
+              test "$(stat -f %z build/output/Studio.png)" -gt 400000
+              exit 0
+            fi
+          done
+          xcrun simctl spawn "$device" log show --last 3m --style compact --predicate 'process == "App"' | tail -n 60
+          echo "::error::The portrait studio did not render on the simulator"
+          exit 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
         with:
           name: iPhone-simulator
           retention-days: 7
