@@ -35,10 +35,14 @@ public class StudioTest {
     private void capture(String name) throws Exception {
         device.waitForIdle();
         // Accessibility updates can arrive before the WebView compositor has caught up.
-        device.waitForWindowUpdate(app.getPackageName(), 500);
-        Thread.sleep(650);
         File file = new File(app.getFilesDir(), name + ".png");
-        assertTrue(device.takeScreenshot(file));
+        File studio = new File(app.getFilesDir(), "Studio.png");
+        for (int attempt = 0; attempt < 8; attempt++) {
+            Thread.sleep(1000);
+            assertTrue(device.takeScreenshot(file));
+            if (file.equals(studio) || Math.abs(file.length() - studio.length()) > 4096) return;
+        }
+        fail("Still showing Studio when capturing " + name);
     }
 
     private void checkPhotoExport(Instrumentation instrumentation, MainActivity activity) throws Exception {
@@ -80,6 +84,8 @@ public class StudioTest {
         capture("Studio");
         waitFor("For you").click();
         waitFor("Find your pose");
+        waitFor("Energetic").click();
+        waitFor("A real laugh");
         capture("ForYou");
         waitFor("Studio").click();
         waitFor("Try Best of 3").click();

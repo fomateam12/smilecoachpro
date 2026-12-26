@@ -65,7 +65,7 @@ jobs:
           timeout 90 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
-          adb shell wm size 1080x1920
+          adb shell wm size 1080x2140
           adb shell wm density 360
           mkdir -p captures
           cd android
@@ -78,13 +78,11 @@ jobs:
               adb exec-out run-as com.smilecoachpro.app cat "files/$screen.png" > "../captures/$screen.png"
             fi
           done
-          if grep -Fq 'OK (1 test)' "$RUNNER_TEMP/uitest.log"; then
-            test "$(sha256sum ../captures/Studio.png | cut -d' ' -f1)" != "$(sha256sum ../captures/ForYou.png | cut -d' ' -f1)"
-            test -s ../captures/Comparison.png
-          else
+          if ! grep -F 'OK (1 test)' "$RUNNER_TEMP/uitest.log"; then
             adb exec-out screencap -p > ../captures/Last.png
+            exit 1
           fi
-          grep -F "OK (1 test)" "$RUNNER_TEMP/uitest.log"
+          for screen in Studio ForYou Comparison; do test -s "../captures/$screen.png"; done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
